@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Espace Gérant - Supermarché</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen font-sans">
+    <div id="app">
+
+        <!-- 1. ÉCRAN DE CONNEXION -->
+        <div v-if="!isLoggedIn" class="flex items-center justify-center min-h-screen px-4">
+            <div class="max-w-md w-full bg-slate-800 p-8 rounded-2xl shadow-2xl border border-slate-700">
+                <div class="text-center mb-8">
+                    <h1 class="text-3xl font-bold text-orange-500">Connexion Gérant</h1>
+                    <p class="text-gray-400 mt-2">Accédez à la gestion de votre magasin</p>
+                </div>
+                <div class="space-y-4">
+                    <input v-model="loginForm.username" type="text" placeholder="Nom d'utilisateur" 
+                           class="w-full bg-slate-700 border-none rounded-lg p-3 text-white focus:ring-2 focus:ring-orange-500 outline-none">
+                    <input v-model="loginForm.password" type="password" placeholder="Mot de passe" 
+                           class="w-full bg-slate-700 border-none rounded-lg p-3 text-white focus:ring-2 focus:ring-orange-500 outline-none">
+                    <button @click="handleLogin" class="w-full bg-orange-600 hover:bg-orange-500 p-3 rounded-lg font-bold transition-all shadow-lg">
+                        Entrer dans le magasin
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. TABLEAU DE BORD (SI CONNECTÉ) -->
+        <div v-else class="max-w-6xl mx-auto p-4 md:p-8">
+            
+            <!-- ENTÊTE -->
+            <div class="flex flex-col md:flex-row justify-between items-center mb-8 bg-slate-800 p-6 rounded-xl border border-slate-700 gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-orange-500">🏠 {{ storeInfo.name }}</h1>
+                    <p class="text-gray-400 text-sm italic">Bienvenue, {{ storeInfo.user }}</p>
+                </div>
+                <div class="flex gap-4">
+                    <button @click="currentTab = 'stock'" 
+                            :class="currentTab === 'stock' ? 'bg-orange-600' : 'bg-slate-700 hover:bg-slate-600'" 
+                            class="px-4 py-2 rounded-lg font-bold transition">Stock</button>
+                    <button @click="currentTab = 'orders'" 
+                            :class="currentTab === 'orders' ? 'bg-orange-600' : 'bg-slate-700 hover:bg-slate-600'" 
+                            class="px-4 py-2 rounded-lg font-bold transition flex items-center gap-2">
+                        Commandes
+                        <span v-if="orders.length" class="bg-white text-orange-600 text-xs px-2 rounded-full">{{ orders.length }}</span>
+                    </button>
+                    <button @click="logout" class="bg-red-900/50 text-red-400 px-4 py-2 rounded-lg hover:bg-red-900 transition">Quitter</button>
+                </div>
+            </div>
+
+            <!-- ONGLET GESTION DU STOCK -->
+            <div v-if="currentTab === 'stock'" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Formulaire ajout -->
+                <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 h-fit">
+                    <h2 class="text-xl font-bold mb-4 text-orange-400">📦 Nouveau Produit</h2>
+                    <div class="space-y-4 text-sm text-gray-300">
+                        <div>
+                            <label>Nom du produit</label>
+                            <input v-model="newP.name" type="text" class="w-full bg-slate-700 rounded p-2 mt-1">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label>Catégorie</label>
+                                <input v-model="newP.category" type="text" placeholder="ex: Boissons" class="w-full bg-slate-700 rounded p-2">
+                            </div>
+                            <div>
+                                <label>Lien Image (URL)</label>
+                                <input v-model="newP.image_url" type="text" placeholder="http://..." class="w-full bg-slate-700 rounded p-2">
+                            </div>
+                        </div>
+                        <div>
+                            <label>Description détaillée</label>
+                            <textarea v-model="newP.description" class="w-full bg-slate-700 rounded p-2 h-20"></textarea>
+                        </div>
+                        <div>
+                            <label>Marque</label>
+                            <input v-model="newP.brand" type="text" class="w-full bg-slate-700 rounded p-2 mt-1">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label>Prix (F)</label>
+                                <input v-model.number="newP.price" type="number" class="w-full bg-slate-700 rounded p-2 mt-1">
+                            </div>
+                            <div>
+                                <label>Stock</label>
+                                <input v-model.number="newP.stock" type="number" class="w-full bg-slate-700 rounded p-2 mt-1">
+                            </div>
+                        </div>
+                        <button @click="addProduct" class="w-full bg-orange-600 hover:bg-orange-500 py-3 rounded-lg font-bold mt-4">Enregistrer</button>
+                    </div>
+                </div>
+
+                <!-- Liste inventaire -->
+                <div class="lg:col-span-2 bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-slate-900/50 text-orange-400">
+                            <tr>
+                                <th class="p-4">Produit</th>
+                                <th class="p-4">Stock</th>
+                                <th class="p-4">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-700">
+                            <tr v-for="p in products" :key="p.id" class="hover:bg-slate-700/30">
+                                <td class="p-4">
+                                    <div class="font-bold">{{ p.name }}</div>
+                                    <div class="text-xs text-gray-500">{{ p.brand }} - {{ p.price }} F</div>
+                                </td>
+                                <td class="p-4">
+                                    <span :class="p.stock < 5 ? 'text-red-500 font-bold' : 'text-green-400'">{{ p.stock }}</span>
+                                </td>
+                                <td class="p-4">
+                                    <div class="flex gap-2">
+                                        <button @click="updateStock(p.id, 10)" class="bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-xs">+10</button>
+                                        <button @click="deleteProduct(p.id)" class="text-red-500 hover:scale-110 px-2">🗑</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ONGLET COMMANDES -->
+            <div v-if="currentTab === 'orders'" class="space-y-6">
+                <h2 class="text-2xl font-bold text-orange-400">Dernières Commandes</h2>
+                
+                <div v-if="orders.length === 0" class="text-center py-20 bg-slate-800 rounded-xl italic text-gray-500">
+                    Aucune commande pour le moment.
+                </div>
+
+                <div v-for="order in orders" :key="order.id" class="bg-slate-800 p-6 rounded-xl border-l-4 border-orange-600 shadow-xl">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <span class="text-xs text-gray-500 uppercase">Commande #{{ order.id }}</span>
+                            <h3 class="text-lg font-bold">{{ order.customer_name }}</h3>
+                            <p class="text-orange-400 font-mono">📞 {{ order.customer_phone }}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-2xl font-bold text-white">{{ order.total }} <small>F</small></p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-slate-900/50 rounded-lg p-4">
+                        <table class="w-full text-sm">
+                            <tr v-for="item in order.items" class="border-b border-slate-700 last:border-0">
+                                <td class="py-2 text-gray-300">{{ item.product_name }}</td>
+                                <td class="py-2 text-center text-gray-500">x{{ item.quantity }}</td>
+                                <td class="py-2 text-right font-bold">{{ item.price * item.quantity }} F</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted } = Vue
+
+        createApp({
+            setup() {
+                const API = "http://127.0.0.1:8000/api"
+                const isLoggedIn = ref(false)
+                const currentTab = ref('stock')
+                
+                // Données
+                const products = ref([])
+                const orders = ref([])
+                const storeInfo = ref({ id: null, name: "", user: "" })
+                
+                // Formulaires
+                const loginForm = ref({ username: "", password: "" })
+                const newP = ref({ name: "", brand: "", price: 0, stock: 0, category: "", description: "", image_url: "" })
+
+                const handleLogin = async () => {
+                    const res = await fetch(`${API}/login`, {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify(loginForm.value)
+                    })
+                    if(res.ok) {
+                        const data = await res.json()
+                        storeInfo.value = { id: data.store_id, name: data.store_name, user: data.username }
+                        isLoggedIn.value = true
+                        refreshAllData()
+                        // Actualiser les commandes toutes les 30 secondes
+                        setInterval(refreshAllData, 30000)
+                    } else {
+                        alert("Accès refusé. Vérifiez vos identifiants.")
+                    }
+                }
+
+                const refreshAllData = async () => {
+                    if(!isLoggedIn.value) return
+                    
+                    // Charger produits
+                    const resP = await fetch(`${API}/products?store_id=${storeInfo.value.id}`)
+                    products.value = await resP.json()
+                    
+                    // Charger commandes
+                    const resO = await fetch(`${API}/admin/orders?store_id=${storeInfo.value.id}`)
+                    orders.value = await resO.json()
+                }
+
+                const addProduct = async () => {
+                    await fetch(`${API}/products`, {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({ ...newP.value, store_id: storeInfo.value.id })
+                    })
+                    newP.value = { name: "", brand: "", price: 0, stock: 0 }
+                    refreshAllData()
+                }
+
+                const updateStock = async (id, qty) => {
+                    await fetch(`${API}/products/${id}/add-stock?quantity=${qty}`, { method: "PATCH" })
+                    refreshAllData()
+                }
+
+                const deleteProduct = async (id) => {
+                    if(confirm("Voulez-vous vraiment supprimer ce produit ?")) {
+                        await fetch(`${API}/products/${id}`, { method: "DELETE" })
+                        refreshAllData()
+                    }
+                }
+
+                const logout = () => {
+                    isLoggedIn.value = false
+                    location.reload() // Pour réinitialiser proprement
+                }
+
+                return {
+                    isLoggedIn, currentTab, loginForm, storeInfo, products, orders, newP,
+                    handleLogin, addProduct, updateStock, deleteProduct, logout
+                }
+            }
+        }).mount('#app')
+    </script>
+</body>
+</html>

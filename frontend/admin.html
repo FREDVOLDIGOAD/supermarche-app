@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Gestion Supermarché</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen p-4 md:p-8">
+    <div id="app" class="max-w-6xl mx-auto">
+        
+        <div class="flex justify-between items-center mb-10">
+            <h1 class="text-3xl font-bold text-blue-400 flex items-center gap-3">
+                <span class="text-4xl">🛠</span> Espace Propriétaire
+            </h1>
+            <a href="index.html" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg transition">
+                Voir Boutique 🛒
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- COLONNE GAUCHE : FORMULAIRES -->
+            <div class="space-y-6">
+
+                <!-- FORMULAIRE CRÉATION GÉRANT -->
+                <div class="bg-slate-800 p-6 rounded-lg shadow-xl border border-orange-500/30">
+                    <h2 class="text-xl font-bold mb-4 text-orange-400">👤 Créer un Gérant</h2>
+                    <form @submit.prevent="addManager" class="space-y-4">
+                        <div>
+                            <label class="block text-sm text-gray-400">Nom d'utilisateur</label>
+                            <input v-model="newM.username" type="text" required class="w-full bg-slate-700 border-none rounded p-2 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400">Mot de passe</label>
+                            <input v-model="newM.password" type="password" required class="w-full bg-slate-700 border-none rounded p-2 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400">Assigner au Magasin</label>
+                            <select v-model.number="newM.store_id" required class="w-full bg-slate-700 border-none rounded p-2 text-white">
+                                <option v-for="s in stores" :key="s.id" :value="s.id">{{ s.name }}</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-2 rounded transition">
+            Créer le compte Gérant
+                        </button>
+                    </form>
+                </div>
+
+                <!-- FORMULAIRE MAGASIN -->
+                <div class="bg-slate-800 p-6 rounded-lg shadow-xl border border-emerald-500/30">
+                    <h2 class="text-xl font-bold mb-4 text-emerald-400">➕ Nouveau Magasin</h2>
+                    <form @submit.prevent="addStore" class="space-y-4">
+                        <input v-model="newS.name" type="text" placeholder="Nom du magasin" required 
+                               class="w-full bg-slate-700 border-none rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-emerald-500">
+                        <input v-model="newS.city" type="text" placeholder="Ville" 
+                               class="w-full bg-slate-700 border-none rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-emerald-500">
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded transition">
+                            Créer le magasin
+                        </button>
+                    </form>
+                </div>
+
+                <!-- TON FORMULAIRE PRODUIT DÉTAILLÉ (INTÉGRÉ ICI) -->
+                <div class="bg-slate-800 p-6 rounded-lg shadow-xl border border-slate-700">
+                    <h2 class="text-xl font-bold mb-4 text-blue-300">Ajouter un nouveau produit</h2>
+                    <form @submit.prevent="addProduct" class="space-y-4">
+                        <div>
+                            <label class="block text-sm text-gray-400">Nom du produit</label>
+                            <input v-model="newP.name" type="text" required class="w-full bg-slate-700 border-none rounded p-2 text-white focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400">Marque</label>
+                            <input v-model="newP.brand" type="text" class="w-full bg-slate-700 border-none rounded p-2 text-white focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm text-gray-400">Prix (XOF)</label>
+                                <input v-model.number="newP.price" type="number" required class="w-full bg-slate-700 border-none rounded p-2 text-white focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-gray-400">Stock initial</label>
+                                <input v-model.number="newP.stock" type="number" required class="w-full bg-slate-700 border-none rounded p-2 text-white focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400">Magasin</label>
+                            <select v-model.number="newP.store_id" required class="w-full bg-slate-700 border-none rounded p-2 text-white focus:ring-2 focus:ring-blue-500">
+                                <option v-for="s in stores" :key="s.id" :value="s.id">{{ s.name }} ({{ s.city }})</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded transition">
+                            Enregistrer le produit
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- COLONNE DROITE : LISTE DES PRODUITS -->
+            <div class="lg:col-span-2">
+                <div class="bg-slate-800 rounded-lg shadow-xl border border-slate-700 overflow-hidden">
+                    <div class="p-4 border-b border-slate-700 bg-slate-800/50 flex justify-between items-center">
+                        <h2 class="text-xl font-bold text-gray-300">Inventaire Global</h2>
+                        <span class="text-xs text-gray-500 uppercase tracking-widest">{{ products.length }} références</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-900/50 text-blue-300 text-sm uppercase">
+                                <tr>
+                                    <th class="p-4">Produit / Marque</th>
+                                    <th class="p-4">Magasin</th>
+                                    <th class="p-4 text-center">Stock</th>
+                                    <th class="p-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-700">
+                                <tr v-for="p in products" :key="p.id" class="hover:bg-slate-700/30 transition">
+                                    <td class="p-4">
+                                        <div class="font-bold text-white">{{ p.name }}</div>
+                                        <div class="text-xs text-gray-500">{{ p.brand || 'Sans marque' }}</div>
+                                    </td>
+                                    <td class="p-4 text-sm text-gray-400">
+                                        {{ getStoreName(p.store_id) }}
+                                    </td>
+                                    <td class="p-4 text-center">
+                                        <span :class="p.stock < 10 ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'" 
+                                              class="px-2 py-1 rounded text-sm font-mono border border-current/20">
+                                            {{ p.stock }}
+                                        </span>
+                                    </td>
+                                    <td class="p-4 text-right space-x-2">
+                                        <button @click="updateStock(p.id, 10)" class="bg-green-600 hover:bg-slate-500 text-xs px-2 py-1 rounded transition">
+                                            +10
+                                        </button>
+                                        <button @click="deleteProduct(p.id)" class="bg-red-900/40 hover:bg-red-600 text-red-400 hover:text-white px-2 py-1 rounded transition text-xs">
+                                            Supprimer
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr v-if="products.length === 0">
+                                    <td colspan="4" class="p-10 text-center text-gray-500 italic">Aucun produit en stock</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted } = Vue
+
+        createApp({
+            setup() {
+                const API = "http://127.0.0.1:8000/api"
+                
+                const products = ref([])
+                const stores = ref([])
+                
+                // Formulaires réactifs
+                const newS = ref({ name: "", city: "" })
+                const newP = ref({ name: "", brand: "", price: 0, stock: 0, store_id: null })
+                const newM = ref({ username: "", password: "", store_id: null })
+
+                const loadData = async () => {
+                    try {
+                        const [resP, resS] = await Promise.all([
+                            fetch(`${API}/products`),
+                            fetch(`${API}/stores`)
+                        ])
+                        products.value = await resP.json()
+                        stores.value = await resS.json()
+                        
+                        // Présélectionner le premier magasin si dispo
+                        if (stores.value.length > 0 && !newP.value.store_id) {
+                            newP.value.store_id = stores.value[0].id
+                        }
+                    } catch (e) {
+                        console.error("Erreur de chargement", e)
+                    }
+                }
+
+                const addStore = async () => {
+                    await fetch(`${API}/stores`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(newS.value)
+                    })
+                    newS.value = { name: "", city: "" }
+                    await loadData()
+                }
+
+                const addProduct = async () => {
+                    if (!newP.value.store_id) return alert("Créez un magasin d'abord !")
+                    
+                    await fetch(`${API}/products`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(newP.value)
+                    })
+                    // Reset du formulaire
+                    const s_id = newP.value.store_id
+                    newP.value = { name: "", brand: "", price: 0, stock: 0, store_id: s_id }
+                    await loadData()
+                }
+
+                const updateStock = async (id, qty) => {
+                    await fetch(`${API}/products/${id}/add-stock?quantity=${qty}`, { method: "PATCH" })
+                    loadData()
+                }
+
+                const deleteProduct = async (id) => {
+                    if(confirm("Confirmer la suppression ?")) {
+                        await fetch(`${API}/products/${id}`, { method: "DELETE" })
+                        loadData()
+                    }
+                }
+
+                const getStoreName = (id) => {
+                    const s = stores.value.find(st => st.id === id)
+                    return s ? s.name : 'Inconnu'
+                }
+
+                onMounted(loadData)
+
+                const addManager = async () => {
+                    if (!newM.value.store_id) return alert("Sélectionnez un magasin !")
+        
+                    const res = await fetch(`${API}/managers`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(newM.value)
+        })
+        
+                    if (res.ok) {
+                        alert(`Le gérant ${newM.value.username} a été créé !`)
+                        newM.value = { username: "", password: "", store_id: stores.value[0]?.id || null }
+                    } else {
+                        const error = await res.json()
+                        alert("Erreur: " + error.detail)
+        }
+    }
+
+                return { 
+                    products, stores, newS, newP, newM,
+                    addStore, addProduct, addManager, updateStock, deleteProduct, getStoreName 
+                }
+            }
+        }).mount('#app')
+    </script>
+</body>
+</html>

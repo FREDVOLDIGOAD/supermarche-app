@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supermarché API - Client</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div id="app" class="container mx-auto p-4">
+        <h1 class="text-3xl font-bold text-blue-600 mb-8 text-center">🛒 Mon Supermarché</h1>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <!-- SECTION PRODUITS -->
+            <div class="md:col-span-2">
+                <div class="bg-white p-4 rounded shadow mb-4 flex gap-4">
+                    <input v-model="searchQuery" @input="loadProducts" type="text" placeholder="Rechercher un produit..." class="border p-2 rounded w-full">
+                    <select v-model="selectedStore" @change="loadProducts" class="border p-2 rounded">
+                        <option value="">Tous les magasins</option>
+                        <option v-for="store in stores" :key="store.id" :value="store.id">{{ store.name }}</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div v-for="product in products" :key="product.id" class="bg-white p-4 rounded shadow border-l-4 border-blue-500">
+                        <img :src="product.image_url || 'https://via.placeholder.com/300x200?text=Pas+d+image'" 
+                                    class="h-48 w-full object-cover">
+                        <div class="p-4 flex-grow">
+                            <span class="text-xs font-bold text-blue-500 uppercase">{{ product.category }}</span>
+                            <h3 class="font-bold text-lg text-gray-800">{{ product.name }}</h3>
+                            <p class="text-gray-500 text-sm h-10 overflow-hidden">{{ product.description }}</p>
+        
+                            <div class="mt-4 flex justify-between items-center">
+                                <span class="text-xl font-bold text-gray-900">{{ product.price }} F</span>
+                                <button @click="addToCart(product)" 
+                                        :disabled="product.stock <= 0"
+                                        class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-300">
+                                    {{ product.stock > 0 ? 'Acheter' : 'Épuisé' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            <!-- SECTION PANIER -->
+            <div class="bg-white p-6 rounded shadow h-fit sticky top-4">
+                <h2 class="text-xl font-bold mb-4 border-b pb-2">Mon Panier</h2>
+                
+                <div v-if="cart.length === 0" class="text-gray-400 text-center py-4">
+                    Le panier est vide
+                </div>
+
+                <div v-for="(item, index) in cart" :key="index" class="flex justify-between mb-2 text-sm">
+                    <span>{{ item.name }} (x{{ item.quantity }})</span>
+                    <div class="flex items-center gap-2">
+                        <span>{{ item.price * item.quantity }} F</span>
+                        <button @click="removeFromCart(index)" class="text-red-500 font-bold">×</button>
+                    </div>
+                </div>
+
+                <div class="border-t mt-4 pt-4">
+                    <div class="flex justify-between font-bold text-lg mb-4">
+                        <span>Total:</span>
+                        <span>{{ cartTotal }} XOF</span>
+                    </div>
+
+                    <div class="space-y-2">
+                        <input v-model="customer.name" type="text" placeholder="Votre nom" class="border p-2 rounded w-full text-sm">
+                        <input v-model="customer.phone" type="text" placeholder="Téléphone" class="border p-2 rounded w-full text-sm">
+                        <button @click="submitOrder" 
+                                :disabled="cart.length === 0"
+                                class="w-full bg-green-600 text-white py-2 rounded font-bold hover:bg-green-700 disabled:bg-gray-300">
+                            Valider la commande
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted, computed } = Vue
+
+        createApp({
+            setup() {
+                const API_URL = "http://127.0.0.1:8000/api"
+                const products = ref([])
+                const stores = ref([])
+                const cart = ref([])
+                const selectedStore = ref("")
+                const searchQuery = ref("")
+                const customer = ref({ name: "", phone: "" })
+
+                const loadStores = async () => {
+                    const res = await fetch(`${API_URL}/stores`)
+                    stores.ref = await res.json()
+                    stores.value = stores.ref // Correction réactivité
+                }
+
+                const loadProducts = async () => {
+                    let url = `${API_URL}/products?`
+                    if (selectedStore.value) url += `store_id=${selectedStore.value}&`
+                    if (searchQuery.value) url += `q=${searchQuery.value}`
+                    
+                    const res = await fetch(url)
+                    products.value = await res.json()
+                }
+
+                const addToCart = (product) => {
+                    const existing = cart.value.find(item => item.product_id === product.id)
+                    if (existing) {
+                        if (existing.quantity < product.stock) existing.quantity++
+                    } else {
+                        cart.value.push({
+                            product_id: product.id,
+                            name: product.name,
+                            price: product.price,
+                            quantity: 1
+                        })
+                    }
+                }
+
+                const removeFromCart = (index) => {
+                    cart.value.splice(index, 1)
+                }
+
+                const cartTotal = computed(() => {
+                    return cart.value.reduce((sum, item) => sum + (item.price * item.quantity), 0)
+                })
+
+                const submitOrder = async () => {
+                    const payload = {
+                        customer_name: customer.value.name,
+                        customer_phone: customer.value.phone,
+                        items: cart.value.map(item => ({
+                            product_id: item.product_id,
+                            quantity: item.quantity
+                        }))
+                    }
+
+                    try {
+                        const res = await fetch(`${API_URL}/orders`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(payload)
+                        })
+
+                        if (res.ok) {
+                            alert("Commande réussie !")
+                            cart.value = []
+                            customer.value = { name: "", phone: "" }
+                            loadProducts() // Rafraîchir les stocks
+                        } else {
+                            const error = await res.json()
+                            alert("Erreur: " + error.detail)
+                        }
+                    } catch (e) {
+                        alert("Erreur de connexion au serveur")
+                    }
+                }
+
+                onMounted(() => {
+                    loadStores()
+                    loadProducts()
+                })
+
+                return {
+                    products, stores, cart, selectedStore, searchQuery, customer,
+                    loadProducts, addToCart, removeFromCart, cartTotal, submitOrder
+                }
+            }
+        }).mount('#app')
+    </script>
+</body>
+</html>
